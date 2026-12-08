@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="An interactive walkthrough of a semi-supervised 3D brain tumor segmentation project using dual networks, CPS, EFS, uncertainty estimation and SimSiam representation learning.">
+  <title>Semi-Supervised Brain Tumor Segmentation</title>
+  <style>
+    :root{
+      --bg:#090e1b;--panel:#111a2d;--panel2:#15213a;--ink:#eef3ff;--muted:#a8b5cc;
+      --line:rgba(180,200,235,.16);--cyan:#6de1df;--violet:#a99aff;--orange:#ffb86b;
+      --green:#8de0b1;--max:1160px;--radius:22px;--shadow:0 24px 80px rgba(0,0,0,.32)
+    }
+    *{box-sizing:border-box} html{scroll-behavior:smooth;scroll-padding-top:90px}
+    body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c3153 0,transparent 38%),var(--bg);color:var(--ink);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    a{color:inherit;text-decoration:none} img{max-width:100%;display:block}
+    .progress{position:fixed;inset:0 auto auto 0;height:3px;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));z-index:99}
+    .nav{position:sticky;top:0;z-index:50;background:rgba(9,14,27,.78);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+    .nav-inner{max-width:var(--max);margin:auto;padding:13px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .brand{font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+    .brand span{color:var(--cyan)} .navlinks{display:flex;gap:19px;align-items:center;overflow:auto;font-size:12px;color:var(--muted)}
+    .navlinks a{white-space:nowrap}.navlinks a:hover{color:var(--cyan)}
+    .wrap{max-width:var(--max);margin:auto;padding:0 24px}
+    .hero{min-height:86vh;display:grid;align-items:center;padding:90px 0 72px;position:relative;overflow:hidden}
+    .hero:after{content:"";position:absolute;width:520px;height:520px;border:1px solid rgba(109,225,223,.12);border-radius:50%;right:-150px;top:70px;box-shadow:0 0 0 55px rgba(109,225,223,.025),0 0 0 110px rgba(169,154,255,.025);pointer-events:none}
+    .eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
+    h1{font-size:clamp(42px,7vw,78px);line-height:1.02;letter-spacing:-.055em;max-width:900px;margin:22px 0}
+    h1 em{font-style:normal;color:var(--cyan)}
+    .lead{font-size:clamp(17px,2vw,21px);color:#c2cde0;max-width:740px}
+    .hero-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:45px;align-items:end;position:relative;z-index:1}
+    .hero-note{border:1px solid var(--line);background:linear-gradient(145deg,rgba(21,33,58,.9),rgba(17,26,45,.65));border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+    .hero-note strong{display:block;font-size:32px;color:var(--cyan);line-height:1.1}.hero-note small{color:var(--muted)}
+    .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:28px}.chip{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:#c8d5e8;font-size:12px;background:rgba(255,255,255,.035)}
+    section{padding:94px 0;border-top:1px solid var(--line)}
+    .section-head{display:grid;grid-template-columns:100px 1fr;gap:24px;align-items:start;margin-bottom:38px}
+    .num{font-size:13px;color:var(--cyan);font-weight:800;letter-spacing:.15em;padding-top:12px}
+    h2{font-size:clamp(30px,4.3vw,48px);letter-spacing:-.04em;line-height:1.1;margin:0 0 13px}
+    h3{font-size:20px;line-height:1.25;margin:0 0 10px}
+    .section-intro{color:var(--muted);max-width:760px;margin:0}
+    .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .card{background:linear-gradient(150deg,rgba(21,33,58,.92),rgba(15,23,40,.94));border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+    .card p{color:var(--muted);margin:8px 0 0}.kicker{font-size:11px;color:var(--cyan);font-weight:800;letter-spacing:.15em;text-transform:uppercase;margin-bottom:10px}
+    .stat{font-size:36px;font-weight:850;letter-spacing:-.04em;line-height:1.1}.stat-label{font-size:12px;color:var(--muted);margin-top:8px}
+    .callout{border-left:3px solid var(--orange);padding:15px 18px;background:rgba(255,184,107,.07);border-radius:0 12px 12px 0;color:#d9e1ef;margin-top:22px}
+    .pipeline{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:stretch;margin:28px 0}
+    .step{position:relative;padding:18px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);min-height:150px}
+    .step:not(:last-child):after{content:"→";position:absolute;right:-15px;top:42%;z-index:2;color:var(--cyan);font-size:22px;font-weight:800}
+    .step b{display:block;font-size:14px;margin:10px 0 5px}.step p{font-size:12px;color:var(--muted);margin:0}
+    .step .icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(109,225,223,.12);color:var(--cyan);font-weight:900}
+    .diagram{background:#f8fafc;border-radius:18px;padding:12px;overflow:hidden}
+    .diagram img{width:100%;border-radius:10px}
+    .figure{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0d1526}
+    .figure img{width:100%;height:auto;background:#fff}
+    .caption{font-size:12px;color:var(--muted);padding:12px 16px}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center}
+    .bullet{display:flex;gap:12px;margin:15px 0;color:#c5d0e2}.bullet i{font-style:normal;color:var(--green);font-weight:900}
+    .math{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0a1221;border:1px solid var(--line);border-radius:12px;padding:15px 17px;color:#d7e5ff;overflow:auto;font-size:13px}
+    .metric-table{width:100%;border-collapse:collapse;font-size:13px;overflow:hidden;border-radius:14px}
+    .metric-table th,.metric-table td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--line)}
+    .metric-table th{color:var(--cyan);font-size:11px;text-transform:uppercase;letter-spacing:.1em;background:#0c1527}
+    .metric-table td{color:#dce5f3}.metric-table tr:last-child td{border-bottom:0}.metric-table .ours{background:rgba(109,225,223,.09);font-weight:800}
+    .note{font-size:12px;color:var(--muted);margin-top:12px}
+    .timeline{border-left:1px solid rgba(109,225,223,.35);margin-left:10px;padding-left:25px}
+    .timeline-item{position:relative;margin:0 0 22px}.timeline-item:before{content:"";position:absolute;left:-31px;top:7px;width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 5px rgba(109,225,223,.1)}
+    .timeline-item p{color:var(--muted);margin:5px 0 0}
+    footer{padding:44px 0 60px;color:var(--muted);font-size:13px}
+    .footer-inner{border-top:1px solid var(--line);padding-top:25px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+    .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}.reveal.visible{opacity:1;transform:none}
+    .toplink{color:var(--cyan);font-size:12px}
+    @media(max-width:850px){.hero-grid,.split{grid-template-columns:1fr}.hero{min-height:auto}.hero-note{max-width:420px}.pipeline{grid-template-columns:1fr 1fr}.step:not(:last-child):after{display:none}.grid-3{grid-template-columns:1fr}.section-head{grid-template-columns:45px 1fr}.navlinks{gap:12px}}
+    @media(max-width:560px){.wrap{padding:0 17px}.nav-inner{padding:12px 17px}.brand{font-size:11px}.navlinks{max-width:55vw}.navlinks a:nth-child(n+5){display:none}section{padding:68px 0}.grid-2,.pipeline{grid-template-columns:1fr}.hero{padding:70px 0 60px}.card{padding:20px}.section-head{gap:12px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}}
+  </style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">NEURO<span>SEG</span> / PROJECT</a>
+    <nav class="navlinks" aria-label="Main navigation">
+      <a href="#problem">Problem</a><a href="#data">Data</a><a href="#model">Model</a><a href="#learning">Learning</a><a href="#results">Results</a><a href="#limits">Notes</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">3D medical image segmentation · Semi-supervised learning</div>
+        <h1>Teach a model to see tumors with <em>fewer labels.</em></h1>
+        <p class="lead">A dual-network framework for brain tumor segmentation that learns from a small labeled set and a much larger pool of unlabeled MRI scans—combining cross pseudo supervision, entropy filtering, uncertainty estimation and SimSiam representation learning.</p>
+        <div class="chips">
+          <span class="chip">BraTS MRI</span><span class="chip">3D CNN / U-Net style</span><span class="chip">10% labeled · 90% unlabeled</span><span class="chip">PyTorch + MONAI</span>
+        </div>
+      </div>
+      <aside class="hero-note">
+        <div class="kicker">The central idea</div>
+        <strong>Learn twice.<br>Check confidence.</strong>
+        <p style="color:var(--muted);margin:12px 0 0">Two segmentation networks learn from each other. Reliable predictions become training signals; uncertain regions are filtered or handled through an uncertainty-aware objective.</p>
+        <small>Project walkthrough</small>
+      </aside>
+    </div>
+  </div>
+
+  <section id="problem">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">01 / WHY</div><div><h2>The annotation bottleneck</h2><p class="section-intro">A 3D MRI study contains many voxels, and drawing tumor boundaries slice by slice requires specialist time. Semi-supervised learning aims to use the unlabeled scans rather than discard them.</p></div></div>
+      <div class="grid-3 reveal">
+        <article class="card"><div class="kicker">Labeled subset</div><div class="stat">10%</div><p>Cases with expert segmentation masks. These supervise the segmentation networks directly.</p></article>
+        <article class="card"><div class="kicker">Unlabeled pool</div><div class="stat">90%</div><p>Cases with MRI modalities but no masks. The networks create and exchange pseudo-labels.</p></article>
+        <article class="card"><div class="kicker">Objective</div><div class="stat">3D masks</div><p>Predict voxel-level tumor regions while encouraging robust representations across augmented views.</p></article>
+      </div>
+      <div class="callout reveal"><b>Plain-language view:</b> Instead of asking a radiologist to label every scan, we train on a few labeled examples and let two models propose labels for the rest—while checking whether those proposals look trustworthy.</div>
+    </div>
+  </section>
+
+  <section id="data">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">02 / DATA</div><div><h2>From MRI volumes to training batches</h2><p class="section-intro">The notebook searches the attached BraTS data for complete patient folders containing four MRI modalities and a segmentation mask.</p></div></div>
+      <div class="grid-2">
+        <div class="card reveal">
+          <div class="kicker">Four input channels</div>
+          <h3>One patient, four MRI contrasts</h3>
+          <div class="bullet"><i>01</i><span><b>FLAIR</b> — highlights many abnormalities and edema.</span></div>
+          <div class="bullet"><i>02</i><span><b>T1ce</b> — contrast-enhanced T1 image.</span></div>
+          <div class="bullet"><i>03</i><span><b>T1</b> — anatomical T1-weighted image.</span></div>
+          <div class="bullet"><i>04</i><span><b>T2</b> — T2-weighted image.</span></div>
+          <p class="note">The code stacks these modalities as the four input channels. Intensity normalization is channel-wise over nonzero voxels.</p>
+        </div>
+        <div class="card reveal">
+          <div class="kicker">Data preparation</div>
+          <h3>Patient-level split</h3>
+          <div class="pipeline" style="grid-template-columns:1fr 1fr">
+            <div class="step"><div class="icon">85</div><b>Training pool</b><p>85% of complete cases after a seeded shuffle.</p></div>
+            <div class="step"><div class="icon">15</div><b>Validation</b><p>15% held out for validation.</p></div>
+            <div class="step"><div class="icon">10</div><b>Labeled</b><p>10% of the training pool, with masks.</p></div>
+            <div class="step"><div class="icon">90</div><b>Unlabeled</b><p>Remaining 90%, image-only records.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="card reveal" style="margin-top:18px">
+        <div class="kicker">Patch-based 3D training</div>
+        <h3>96 × 96 × 96 voxel crops</h3>
+        <p>For labeled cases, MONAI's positive/negative label crop samples patches with a 2:1 positive-to-negative sampling bias. Unlabeled cases are duplicated into two independently augmented views—random crops, flips, zoom and rotation—so the representation learner sees different versions of the same scan.</p>
+        <div class="math" style="margin-top:16px">Labeled batch: image [B, 4, 96, 96, 96] · label [B, 1, 96, 96, 96]<br>Unlabeled batch: view 1 [B, 4, 96, 96, 96] · view 2 [B, 4, 96, 96, 96]</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="model">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">03 / MODEL</div><div><h2>Two networks, one learning system</h2><p class="section-intro">Subnet A and Subnet B have the same encoder–decoder design but are initialized as separate models. Their dropout settings differ in the supplied code.</p></div></div>
+      <div class="split">
+        <div class="reveal">
+          <div class="kicker">Architecture at a glance</div>
+          <h3>Shared design, independent parameters</h3>
+          <p style="color:var(--muted)">Each network uses a 3D convolutional encoder with five feature levels, followed by a U-Net-style decoder with skip connections. The bottleneck feature also feeds a projection and prediction head for SimSiam.</p>
+          <div class="bullet"><i>→</i><span><b>Encoder:</b> feature channels 16 → 32 → 64 → 128 → 256.</span></div>
+          <div class="bullet"><i>→</i><span><b>Decoder:</b> transposed convolutions, skip connections and 4-class voxel logits.</span></div>
+          <div class="bullet"><i>→</i><span><b>SimSiam heads:</b> global average pooling, projector and predictor on the bottleneck representation.</span></div>
+          <div class="callout">The notebook attempts to load the pretrained SimSiam checkpoint into both encoders using <code>strict=False</code>. Confirm the checkpoint key names and the printed missing/unexpected keys to verify how much was actually transferred.</div>
+        </div>
+        <figure class="figure reveal"><img src="assets/model-architecture.png" alt="Project model architecture showing two segmentation subnets, labeled and unlabeled MRI inputs, pseudo-label branches and SimSiam heads"><figcaption class="caption">Model overview supplied with the project. The detailed training implementation is described in the sections below.</figcaption></figure>
+      </div>
+      <figure class="figure reveal" style="margin-top:24px"><img src="assets/core-cps-efs.png" alt="Diagram illustrating cross pseudo supervision and entropy-filtered supervision"><figcaption class="caption">Core CPS and EFS concept diagram supplied with the project.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="learning">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">04 / LEARN</div><div><h2>How unlabeled scans become useful</h2><p class="section-intro">The unlabeled stream contributes through three complementary signals: cross-network pseudo-labels, entropy-based filtering and uncertainty-aware consistency.</p></div></div>
+      <div class="grid-3 reveal">
+        <article class="card"><div class="kicker">A · CPS</div><h3>Cross Pseudo Supervision</h3><p>Each network's hard prediction is detached and used as a target for the other network. This encourages the two models to learn from each other's predictions rather than simply reinforcing their own outputs.</p></article>
+        <article class="card"><div class="kicker">B · EFS</div><h3>Entropy Filter Supervision</h3><p>Voxel-wise prediction entropy estimates ambiguity. Voxels above the selected entropy quantile are ignored in the EFS cross-entropy terms; lower-entropy voxels remain eligible for supervision.</p></article>
+        <article class="card"><div class="kicker">C · UNE</div><h3>Uncertainty Estimation</h3><p>A temperature-scaled cross-network target and a KL-divergence term form the uncertainty-aware objective. The KL term modulates the prediction penalty rather than treating every voxel as equally reliable.</p></article>
+      </div>
+      <div class="card reveal" style="margin-top:18px">
+        <div class="kicker">Unlabeled training path</div>
+        <div class="pipeline">
+          <div class="step"><div class="icon">1</div><b>Two views</b><p>Independent augmentations of one unlabeled volume.</p></div>
+          <div class="step"><div class="icon">2</div><b>Dual predictions</b><p>Subnet A and B predict voxel classes on view 1.</p></div>
+          <div class="step"><div class="icon">3</div><b>CPS + EFS</b><p>Exchange pseudo-labels and filter high-entropy voxels.</p></div>
+          <div class="step"><div class="icon">4</div><b>UNE</b><p>Penalize disagreement with an uncertainty-aware term.</p></div>
+          <div class="step"><div class="icon">5</div><b>SimSiam</b><p>Align bottleneck representations across views.</p></div>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:18px">
+        <div class="card reveal"><div class="kicker">SimSiam representation learning</div><h3>Learn features that survive augmentation</h3><p>The projector maps pooled bottleneck features to <code>z</code>; the predictor produces <code>p</code>. A negative cosine similarity compares one view's prediction with the other view's stop-gradient projection. The loss is symmetrized across both views and both subnets.</p><div class="math" style="margin-top:14px">D(p, stopgrad(z)) = − cos(p, stopgrad(z))</div></div>
+        <div class="card reveal"><div class="kicker">Combined objective</div><h3>Balance supervised and unlabeled learning</h3><div class="math">L_total = L_s + λ_u (L_cce + L_une) + λ_c L_c</div><p><code>L_s</code>: CE + Dice for both networks on labeled data.<br><code>L_cce</code>: CPS + EFS on unlabeled view 1.<br><code>L_une</code>: uncertainty-aware objective.<br><code>L_c</code>: SimSiam representation loss.</p><p class="note">In the notebook, λu ramps from 0 toward 1 over 15 epochs; λc is fixed at 0.1. The entropy quantile moves from 50% to 80%.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="training">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">05 / TRAIN</div><div><h2>Training loop and evaluation</h2><p class="section-intro">Each iteration combines a labeled batch and an unlabeled batch. The optimizer updates both subnetworks jointly.</p></div></div>
+      <div class="grid-2">
+        <div class="card reveal">
+          <div class="kicker">Optimization setup</div><h3>40-epoch training schedule</h3>
+          <div class="timeline">
+            <div class="timeline-item"><b>Initialize</b><p>AdamW, learning rate 1e−4, weight decay 1e−5; mixed precision with GradScaler.</p></div>
+            <div class="timeline-item"><b>Warm up unsupervised loss</b><p>λu increases linearly over the first 15 epochs.</p></div>
+            <div class="timeline-item"><b>Validate each epoch</b><p>Average the two subnet logits, then compute class-average Dice and whole-tumor Dice.</p></div>
+            <div class="timeline-item"><b>Checkpoint</b><p>Save the best model by whole-tumor Dice and periodic checkpoints every five epochs.</p></div>
+          </div>
+        </div>
+        <div class="card reveal">
+          <div class="kicker">Validation logic</div><h3>What is measured in the code?</h3>
+          <p>The code computes mean Dice across tumor labels 1, 2 and 3 for classes present in the evaluated batch, plus a whole-tumor Dice that groups all non-background labels together.</p>
+          <div class="math" style="margin-top:14px">Dice = 2 × |Prediction ∩ Ground Truth| / (|Prediction| + |Ground Truth|)</div>
+          <p class="note">The code shown does not calculate Jaccard. Jaccard values on the comparison slide are therefore presented as supplied slide results, not reproduced by this notebook snippet.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">06 / RESULTS</div><div><h2>What the current results show</h2><p class="section-intro">The supplied figures compare predicted tumor regions with the ground-truth masks, alongside a validation comparison table.</p></div></div>
+      <div class="grid-2">
+        <figure class="figure reveal"><img src="assets/qualitative-results-3d.png" alt="Qualitative 3D brain tumor segmentation comparisons between ground truth and the proposed method"><figcaption class="caption">Qualitative comparison: 3D ground-truth and predicted tumor regions.</figcaption></figure>
+        <figure class="figure reveal"><img src="assets/qualitative-results-2d.png" alt="Qualitative 2D and 3D brain tumor segmentation comparison"><figcaption class="caption">Qualitative comparison: 2D slices and 3D views.</figcaption></figure>
+      </div>
+      <div class="card reveal" style="margin-top:20px">
+        <div class="kicker">Reported comparison from supplied slide</div><h3>Validation performance</h3>
+        <div style="overflow-x:auto">
+          <table class="metric-table">
+            <thead><tr><th>Method</th><th>Labeled</th><th>Unlabeled</th><th>Dice (%) ↑</th><th>Jaccard (%) ↑</th></tr></thead>
+            <tbody>
+              <tr><td>UA-MT (MICCAI’19)</td><td>25 (10%)</td><td>225 (90%)</td><td>80.72 ± 1.66</td><td>70.30 ± 2.14</td></tr>
+              <tr><td>DTC (AAAI’21)</td><td>25 (10%)</td><td>225 (90%)</td><td>81.75 ± 1.43</td><td>71.63 ± 1.93</td></tr>
+              <tr><td>URPC (MedIA’22)</td><td>25 (10%)</td><td>225 (90%)</td><td>82.59 ± 1.84</td><td>72.11 ± 2.31</td></tr>
+              <tr><td>CPCL (JBHI’22)</td><td>25 (10%)</td><td>225 (90%)</td><td>83.10 ± 1.77</td><td>73.23 ± 2.28</td></tr>
+              <tr><td>AC-MT (MedIA’23)</td><td>25 (10%)</td><td>225 (90%)</td><td>83.77 ± 1.65</td><td>73.77 ± 2.09</td></tr>
+              <tr><td>BCP (CVPR’23)</td><td>25 (10%)</td><td>225 (90%)</td><td>75.18 ± 3.26</td><td>65.31 ± 3.31</td></tr>
+              <tr><td>ML-RPL (MedIA’24)</td><td>25 (10%)</td><td>225 (90%)</td><td>82.58 ± 1.97</td><td>72.69 ± 2.38</td></tr>
+              <tr><td>Dual-Net SSL’25</td><td>25 (10%)</td><td>225 (90%)</td><td>84.84 ± 1.45</td><td>75.13 ± 1.94</td></tr>
+              <tr class="ours"><td>Ours</td><td>28 (10%)</td><td>256 (90%)</td><td>87.79 ± 0.50</td><td>79.26</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Values transcribed from the supplied presentation slide. The table uses 28 labeled + 256 unlabeled cases for “Ours”, whereas the listed baselines use 25 + 225; verify that the evaluation protocol and patient split are directly comparable before making a benchmark claim.</p>
+      </div>
+      <figure class="figure reveal" style="margin-top:20px"><img src="assets/validation-comparison.png" alt="Validation performance table comparing semi-supervised methods"><figcaption class="caption">Original validation comparison slide supplied with the project.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="limits">
+    <div class="wrap">
+      <div class="section-head reveal"><div class="num">07 / REPRODUCIBILITY</div><div><h2>Important implementation checks</h2><p class="section-intro">A good research walkthrough should distinguish what the notebook implements from what still needs to be verified.</p></div></div>
+      <div class="grid-2">
+        <div class="card reveal"><div class="kicker">Check before publishing</div><h3>Dataset split and reported counts</h3><p>The code takes 85% of all discovered cases as the training pool, then selects 10% of that pool as labeled. Its exact counts depend on the dataset attached in Kaggle. The slide's 28/256 counts should be confirmed against the actual run logs.</p></div>
+        <div class="card reveal"><div class="kicker">Check before publishing</div><h3>Validation metric definitions</h3><p>The displayed comparison slide reports Dice and Jaccard, but the provided training code computes class-average Dice and whole-tumor Dice only. Add the exact Jaccard calculation and clarify which Dice column corresponds to which region before treating them as the same metric.</p></div>
+        <div class="card reveal"><div class="kicker">Check before publishing</div><h3>Augmentation alignment</h3><p>The two unlabeled views are independently cropped and geometrically transformed. The current SimSiam objective compares pooled representations, which is appropriate for view-level representation learning; voxel-level pseudo-label losses are computed on view 1.</p></div>
+        <div class="card reveal"><div class="kicker">Check before publishing</div><h3>Pretrained encoder transfer</h3><p>Inspect the missing and unexpected keys returned by <code>load_state_dict</code>. A successful call with <code>strict=False</code> does not guarantee that all intended encoder weights were loaded.</p></div>
+      </div>
+      <div class="callout reveal"><b>Research communication tip:</b> When presenting the headline result, state the dataset version, number of patients, labeled split, tumor-region definition, aggregation method, number of runs and whether the reported values come from the same validation protocol as the baselines.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div><b style="color:var(--ink)">Semi-Supervised Brain Tumor Segmentation</b><br>Interactive project explainer · Static HTML/CSS/JS · GitHub Pages ready</div>
+    <a class="toplink" href="#top">Back to top ↑</a>
+  </div>
+</footer>
+<script>
+  const progress = document.getElementById('progress');
+  const updateProgress = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+  };
+  window.addEventListener('scroll', updateProgress, {passive:true}); updateProgress();
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){ entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+    });
+  }, {threshold:0.12});
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
